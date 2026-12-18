@@ -28,7 +28,7 @@ Each dataset and dimension is a set `D` of `N = 2^19 = 524,288` elements drawn w
 
 ## Repository layout
 
-
+```
 SpatioTemporal/
   src/
     structures1d.py     Tree, 3-DAG, 5-DAG and SRC-search on them
@@ -45,7 +45,7 @@ SpatioTemporal/
   results/              one file per dataset, dimension and size (18 files)
   figures/              figures (PDF, PNG), summary.csv, table_summary.tex
   logs/                 output of stats_for_paper.py
-
+```
 
 Query sizes are a share `p` of the domain (length in 1D, area in 2D): `p0001` = 0.01%, `p001` = 0.1%,
 `p01` = 1%. A results file stores, for every query and index, the fields `<index>|level`, `level_deep`, `size`
@@ -56,6 +56,7 @@ and `nin` (= |D ∩ Q|).
 
 Python 3.14 with the packages in `requirements.txt`. From the repository root:
 
+```
 pip install -r SpatioTemporal/requirements.txt
 python3 SpatioTemporal/src/tests.py                       # prints ALL TESTS PASSED
 python3 SpatioTemporal/src/prep_data.py nyc-download      # once, about 400 MB
@@ -65,5 +66,6 @@ python3 SpatioTemporal/src/run_1d.py
 python3 SpatioTemporal/src/run_2d.py                      # several hours for the 5-2D-DAG at 0.01%
 python3 SpatioTemporal/src/plots.py
 python3 SpatioTemporal/src/stats_for_paper.py | tee SpatioTemporal/logs/stats_for_paper.txt
+```
 
 All random choices use fixed seeds, so every step reproduces the committed files. `run_2d.py` saves a checkpoint every 250 queries and resumes from it when restarted with the same command.
