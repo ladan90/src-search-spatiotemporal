@@ -209,7 +209,7 @@ def fig3(ds, sizes):
 
 # ---------------------------------------------------------------- Fig 4: entropy
 def fig4(size):
-    fig, axes = plt.subplots(1, 2, figsize=(TWO_COL, 2.1), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(TWO_COL, 2.1))
     for ax, dim in zip(axes, ("1d", "2d")):
         for d_i, ds in enumerate(DATASETS):
             for s_i in range(3):
