@@ -1,30 +1,34 @@
 Python 3.14.2 | numpy 2.5.5 | pandas 3.1.2 | pyarrow 26.0.1
 
 === nyc
-records 12,744,563 | distinct pickup seconds in the period 2,438,022 of 2,678,400 seconds (91.03%) | records in the box 12,499,095 | distinct locations in the box 9,633,440
-reproduces the processed 2D file exactly: True
-lat: 38,063 distinct values among the N = 524,288 sampled points | smallest gap 3.81e-06 deg = 0.425 m, so every shift < 0.212 m
-lon: 18,975 distinct values among the N = 524,288 sampled points | smallest gap 7.63e-06 deg = 0.644 m, so every shift < 0.322 m
-2D-Tree root without tie breaking: 39.2% / 60.8% of the points
-skew of ALL pickups: 1D entropy 0.982 | 2D entropy 0.511, top 1% 0.80
-skew of D:           1D entropy 0.997 | 2D entropy 0.514, top 1% 0.79, empty cells 0.80 | 1D busiest / quietest hour of the day 1.63
+records 12,744,563 | trips in the period 12,742,197 | trips in the box 12,499,095
+reproduces the processed files exactly: 1D True | 2D True
+1D ties: 465,320 distinct seconds among the N = 524,288 sampled trips | 112,985 trips share their second with another | at most 6 trips in one second
+2D ties: 515,226 distinct locations among the N = 524,288 sampled trips
+lat: 36,667 distinct values among the N = 524,288 sampled points | smallest gap 3.81e-06 deg = 0.425 m, so every shift < 0.212 m
+lon: 18,220 distinct values among the N = 524,288 sampled points | smallest gap 7.63e-06 deg = 0.644 m, so every shift < 0.322 m
+2D-Tree root without tie breaking: 40.0% / 60.0% of the points
+skew of ALL trips: 1D entropy 0.982, busiest / quietest hour of the day 6.32 | 2D entropy 0.511, top 1% 0.80, empty cells 0.52
+skew of D:         1D entropy 0.981, busiest / quietest hour of the day 6.28 | 2D entropy 0.512, top 1% 0.80, empty cells 0.80
 
 === porto
-records 1,710,670 | distinct pickup seconds in the period 1,655,366 of 31,536,000 seconds (5.25%) | records in the box 1,703,596 | distinct locations in the box 753,370
-reproduces the processed 2D file exactly: True
-lat: 13,051 distinct values among the N = 524,288 sampled points | smallest gap 9e-06 deg = 1.002 m, so every shift < 0.501 m
-lon: 17,711 distinct values among the N = 524,288 sampled points | smallest gap 9e-06 deg = 0.754 m, so every shift < 0.377 m
-2D-Tree root without tie breaking: 78.3% / 21.7% of the points
-skew of ALL pickups: 1D entropy 0.988 | 2D entropy 0.545, top 1% 0.71
-skew of D:           1D entropy 0.988 | 2D entropy 0.621, top 1% 0.49, empty cells 0.65 | 1D busiest / quietest hour of the day 2.03
+records 1,710,670 | trips in the period 1,710,670 | trips in the box 1,703,596
+reproduces the processed files exactly: 1D True | 2D True
+1D ties: 518,948 distinct seconds among the N = 524,288 sampled trips | 10,634 trips share their second with another | at most 3 trips in one second
+2D ties: 291,395 distinct locations among the N = 524,288 sampled trips
+lat: 10,400 distinct values among the N = 524,288 sampled points | smallest gap 9e-06 deg = 1.002 m, so every shift < 0.501 m
+lon: 16,039 distinct values among the N = 524,288 sampled points | smallest gap 9e-06 deg = 0.754 m, so every shift < 0.377 m
+2D-Tree root without tie breaking: 80.7% / 19.3% of the points
+skew of ALL trips: 1D entropy 0.988, busiest / quietest hour of the day 2.04 | 2D entropy 0.545, top 1% 0.71, empty cells 0.63
+skew of D:         1D entropy 0.987, busiest / quietest hour of the day 2.06 | 2D entropy 0.545, top 1% 0.71, empty cells 0.71
 
 === uniform
-skew of D: 1D entropy 1.000 | 2D entropy 1.000, top 1% 0.012
+skew of D: 1D entropy 1.000, busiest / quietest hour of the day 1.02 | 2D entropy 1.000, top 1% 0.012, empty cells 0.00
 
 === |D cap Q| / N in percent: median (5th-95th), and 95th / 5th percentile
 uniform  1d: 0.01 (0.01-0.01) x1.5 min|DnQ|=29 | 0.10 (0.09-0.11) x1.1 min|DnQ|=451 | 1.00 (0.98-1.02) x1.0 min|DnQ|=5063
 uniform  2d: 0.01 (0.01-0.01) x1.6 min|DnQ|=27 | 0.10 (0.09-0.11) x1.2 min|DnQ|=445 | 1.00 (0.98-1.02) x1.0 min|DnQ|=5001
-porto    1d: 0.01 (0.00-0.02) x4.0 min|DnQ|=5 | 0.12 (0.06-0.16) x2.7 min|DnQ|=132 | 1.01 (0.82-1.24) x1.5 min|DnQ|=3919
-porto    2d: 0.29 (0.03-2.25) x75.6 min|DnQ|=1 | 2.16 (0.40-12.05) x30.2 min|DnQ|=2 | 19.04 (3.43-37.91) x11.1 min|DnQ|=3
-nyc      1d: 0.01 (0.01-0.01) x1.8 min|DnQ|=4 | 0.11 (0.07-0.12) x1.6 min|DnQ|=38 | 1.08 (0.82-1.11) x1.4 min|DnQ|=457
-nyc      2d: 0.85 (0.07-1.75) x24.3 min|DnQ|=1 | 7.31 (0.46-13.80) x30.1 min|DnQ|=1 | 46.98 (2.63-61.02) x23.2 min|DnQ|=23
+porto    1d: 0.01 (0.00-0.02) x4.3 min|DnQ|=3 | 0.12 (0.06-0.16) x2.8 min|DnQ|=113 | 1.01 (0.82-1.24) x1.5 min|DnQ|=3960
+porto    2d: 1.01 (0.03-5.59) x169.4 min|DnQ|=1 | 3.66 (0.40-18.01) x44.8 min|DnQ|=1 | 22.75 (4.47-45.36) x10.1 min|DnQ|=7
+nyc      1d: 0.01 (0.00-0.02) x4.1 min|DnQ|=1 | 0.13 (0.05-0.18) x3.9 min|DnQ|=17 | 1.23 (0.59-1.62) x2.7 min|DnQ|=788
+nyc      2d: 0.88 (0.08-1.76) x21.7 min|DnQ|=1 | 7.41 (1.01-13.23) x13.1 min|DnQ|=1 | 47.37 (2.05-60.94) x29.7 min|DnQ|=12

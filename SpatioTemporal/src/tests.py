@@ -1,18 +1,3 @@
-"""
-tests.py -- checks of structures1d.py and structures2d.py (run before the experiments).
-
-Run from the repo root:
-    python3 SpatioTemporal/src/tests.py
-
-1. Brute force. For small datasets, an independent reference implementation builds EVERY node of each index from
-   the definitions (level by level), finds all nodes containing a query, and the candidates of minimum |D_v|.
-   SRC-search in structures1d.py / structures2d.py must give the same minimum |D_v|, the same number of
-   candidates, the same number of visited nodes, and a level that belongs to a candidate.
-2. N a power of two: Tree and 3-DAG have exactly one candidate (entropy 0); the 5-DAG has at most
-   (c-1)/2 = 2 (entropy <= 1 bit); all candidates lie on one level; visited <= 1 + (c-1) * level.
-   Tree indexes (c = 2) in 1D and 2D: one candidate, and the answer equals tree_src_search.
-3. The example of Sec. 4.3 of the paper (N = M = 16), invalid input, and the tie breaking of prep_data.py.
-"""
 import os
 import sys
 
@@ -22,7 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from structures1d import CDag1D        # noqa: E402
 from structures2d import CDag2D        # noqa: E402
-from prep_data import break_ties        # noqa: E402
+from prep_data import break_ties, distinct_ms        # noqa: E402
 
 rng = np.random.default_rng(2027)
 
@@ -179,6 +164,21 @@ def test_break_ties():
     print("[break_ties] distinct values, composite (a, b) order, shifts < gap/2. OK")
 
 
+def test_distinct_ms():
+    """distinct_ms: times become distinct integers (ms), every time stays inside its second, the g trips of one
+    second get the offsets floor(1000 j / g), and different seconds keep their order."""
+    for _ in range(200):
+        sec = np.sort(rng.integers(0, 50, 400))                     # few distinct seconds: many ties
+        ms = distinct_ms(sec)
+        assert ms.dtype == np.int64 and len(np.unique(ms)) == len(ms) and np.all(ms[1:] > ms[:-1])
+        assert np.array_equal(ms // 1000, sec)                      # inside its second, same order of seconds
+        for s0, g in zip(*np.unique(sec, return_counts=True)):
+            assert np.array_equal(ms[sec == s0] - 1000 * s0, (1000 * np.arange(g)) // g)
+    sec = np.arange(0, 3000, 3)
+    assert np.array_equal(distinct_ms(sec), 1000 * sec)            # distinct seconds are only rescaled
+    print("[distinct_ms] distinct integer ms, inside their second, offsets floor(1000 j / g). OK")
+
+
 def test_input_checks():
     """Invalid input is rejected instead of being silently accepted."""
     bad = [lambda: CDag1D([0.5, 1.5], 10, 3),                      # non-integer times
@@ -201,6 +201,7 @@ def test_input_checks():
 
 if __name__ == "__main__":
     test_break_ties()
+    test_distinct_ms()
     test_input_checks()
     test_paper_example()
     test_1d_brute()

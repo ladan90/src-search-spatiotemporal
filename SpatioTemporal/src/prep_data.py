@@ -1,20 +1,3 @@
-"""
-prep_data.py -- download (NYC) and prepare the three datasets (Sec. 5.1 of the paper).
-
-Run from the repo root:
-    python3 SpatioTemporal/src/prep_data.py nyc-download     # ~395 MB from Azure Open Datasets, once
-    python3 SpatioTemporal/src/prep_data.py all              # NYC + Porto + uniform -> data/processed/
-Porto: put train.csv of the ECML/PKDD 2015 taxi data (UCI, doi:10.24432/C55W25) in SpatioTemporal/data/raw/porto/.
-
-For each dataset it writes two files to SpatioTemporal/data/processed/:
-    <name>_1d.npz : times  = sorted distinct pickup times (integer seconds from the start of the period), M
-    <name>_2d.npz : lat, lon = distinct pickup locations, domain = ((lat_lo, lat_hi), (lon_lo, lon_hi))
-Each file holds the set D of N = 2^LOG2N elements, drawn uniformly at random (fixed seed) from all distinct values.
-In 2D, equal coordinates (GPS values have limited precision) are made distinct by the composite order of
-de Berg et al. (Sec. 5.5), with shifts smaller than half of the smallest gap between distinct coordinates.
-It also prints dataset statistics (records, distinct values, skew of all pickups); stats_for_paper.py prints
-every number quoted in the paper.
-"""
 import argparse
 import csv
 import os
@@ -130,39 +113,64 @@ def break_ties(a, b):
 
 
 # ---------------------------------------------------------------- sample and save
+def distinct_ms(sec):
+    """1D tie breaking. sec: sorted integer pickup times in seconds, with repeats when several sampled trips start
+    in the same second. The g trips of one second get the offsets floor(1000 j / g) ms, j = 0, ..., g-1, so the
+    times become distinct integers in ms, inside their second, and different seconds keep their order."""
+    sec = np.asarray(sec, dtype=np.int64)
+    assert np.all(sec[1:] >= sec[:-1]), "sec must be sorted"
+    first = np.r_[True, sec[1:] != sec[:-1]]              # start of each group of equal seconds
+    gid = np.cumsum(first) - 1                            # group of every entry
+    k = np.arange(len(sec)) - np.flatnonzero(first)[gid]  # position inside the group: 0, 1, ..., g-1
+    g = np.bincount(gid)[gid]                             # size of the group
+    assert g.max() <= 1000, "more than 1000 trips in one second"
+    ms = sec * 1000 + (1000 * k) // g
+    assert np.all(ms[1:] > ms[:-1])
+    return ms
+
+
+def sample_trips(name, ts, lat, lon, rng):
+    """The two samples of N trips, before tie breaking: 1D pickup seconds (sorted, from the start of the period)
+    and 2D pickup locations. Also returns the populations they are drawn from, for the statistics."""
+    n = 1 << LOG2N
+    start, end = map(to_seconds, PERIOD[name])
+    t = ts[(ts >= start) & (ts < end)] - start            # every trip with a pickup time in the period
+    assert len(t) >= n, f"{name}: only {len(t)} trips in the period"
+    sec = np.sort(rng.choice(t, n, replace=False))        # n trips, not n distinct values
+    (lat0, lat1), (lon0, lon1) = BOX[name]
+    inside = (lat >= lat0) & (lat < lat1) & (lon >= lon0) & (lon < lon1)
+    idx = np.flatnonzero(inside)                          # every trip with a pickup location in the box
+    assert len(idx) >= n, f"{name}: only {len(idx)} trips in the box"
+    pts = np.stack([lat[idx], lon[idx]], axis=1)[rng.choice(len(idx), n, replace=False)]
+    return sec, pts, t, inside, start, end
+
+
 def finish(name, ts, lat, lon, rng):
     n = 1 << LOG2N
     os.makedirs(OUT, exist_ok=True)
-    start, end = map(to_seconds, PERIOD[name])
+    sec, pts, t, inside, start, end = sample_trips(name, ts, lat, lon, rng)
 
-    # 1D: distinct pickup times inside the period, then a random sample of n
-    t = np.unique(ts[(ts >= start) & (ts < end)]) - start
-    assert len(t) >= n, f"{name}: only {len(t)} distinct times"
-    times = np.sort(rng.choice(t, n, replace=False))
-    np.savez_compressed(os.path.join(OUT, f"{name}_1d.npz"), times=times.astype(np.int64), M=end - start, N=n)
+    # 1D: distinct times in ms
+    ms = distinct_ms(sec)
+    assert 0 <= ms[0] and ms[-1] < (end - start) * 1000
+    np.savez_compressed(os.path.join(OUT, f"{name}_1d.npz"), times=ms, M=(end - start) * 1000, N=n)
 
-    # 2D: distinct pickup locations inside the city box, then a random sample of n
+    # 2D: GPS coordinates are rounded and many trips start at the same place, so many sampled points share a
+    # latitude or a longitude. Like the kd-tree literature (points in general position), we make every
+    # coordinate distinct; then every median split is exact.
     (lat0, lat1), (lon0, lon1) = BOX[name]
-    inside = (lat >= lat0) & (lat < lat1) & (lon >= lon0) & (lon < lon1)
-    pts = np.unique(np.stack([lat[inside], lon[inside]], axis=1), axis=0)
-    assert len(pts) >= n, f"{name}: only {len(pts)} distinct locations"
-    pts = pts[rng.choice(len(pts), n, replace=False)]
-    # GPS coordinates are rounded, so many points share a latitude or a longitude. Like the kd-tree literature
-    # (points in general position), we make every coordinate distinct; then every median split is exact.
     la, lo = break_ties(pts[:, 0], pts[:, 1]), break_ties(pts[:, 1], pts[:, 0])
     assert lat0 <= la.min() and la.max() < lat1 and lon0 <= lo.min() and lo.max() < lon1
-    pts = np.stack([la, lo], axis=1)
-    np.savez_compressed(os.path.join(OUT, f"{name}_2d.npz"), lat=pts[:, 0], lon=pts[:, 1],
-                        domain=np.array(BOX[name]), N=n)
+    np.savez_compressed(os.path.join(OUT, f"{name}_2d.npz"), lat=la, lon=lo, domain=np.array(BOX[name]), N=n)
 
     # statistics for the datasets table of the paper
-    h1, _ = np.histogram(ts[(ts >= start) & (ts < end)], bins=4096, range=(start, end))
     h2, _, _ = np.histogram2d(lat[inside], lon[inside], bins=64, range=BOX[name])
-    print(f"{name}: {len(ts):,} records | distinct times {len(t):,} | records in box {inside.sum():,} | "
-          f"distinct locations {len(np.unique(np.stack([lat[inside], lon[inside]], 1), axis=0)):,}")
-    print(f"   time skew: entropy {entropy_ratio(h1):.3f} | "
-          f"space skew: entropy {entropy_ratio(h2):.3f}, empty cells {np.mean(h2 == 0):.2f}, "
-          f"busiest 1% of cells {top_share(h2, 0.01):.2f}, busiest 10% {top_share(h2, 0.10):.2f}")
+    h1s, _ = np.histogram(ms, bins=4096, range=(0, (end - start) * 1000))
+    h2s, _, _ = np.histogram2d(la, lo, bins=64, range=BOX[name])
+    print(f"{name}: {len(ts):,} records | trips in the period {len(t):,} | trips in the box {inside.sum():,}")
+    print(f"   D 1D: entropy {entropy_ratio(h1s):.3f} | D 2D: entropy {entropy_ratio(h2s):.3f}, "
+          f"empty cells {np.mean(h2s == 0):.2f}, busiest 1% of cells {top_share(h2s, 0.01):.2f} "
+          f"(all trips in the box: {top_share(h2, 0.01):.2f})")
     print(f"   saved {name}_1d.npz and {name}_2d.npz with N = {n:,}")
 
 

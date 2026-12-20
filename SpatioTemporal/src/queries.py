@@ -1,22 +1,3 @@
-"""
-queries.py -- make the query workloads (Sec. 5.2 of the paper). Run once, after prep_data.py.
-
-Run from the repo root:
-    python3 SpatioTemporal/src/queries.py
-
-For every dataset (uniform, porto, nyc), dimension (1d, 2d) and relative size p (0.01%, 0.1%, 1%) it writes
-SpatioTemporal/data/queries/<name>_<dim>_<size>.npz, size = p0001, p001, p01, with 10,000 queries.
-All indexes are run on exactly these queries.
-
-A query of relative size p:
-    1D: an interval of length p * M (M = length of the time period),
-    2D: a rectangle with the shape of the domain and area p * (area of the domain): sides sqrt(p) times those
-        of the domain.
-The center of every query is an element of D chosen uniformly at random; a query that would leave the domain is
-shifted back inside, so every query contains its center and |D cap Q| >= 1. |D cap Q| is saved as "nin".
-1D queries are rows (lo, length) = [lo, lo + length);
-2D queries are rows (x0, x1, s0, s1) = [x0, x0 + s0) x [x1, x1 + s1), x = (lat, lon).
-"""
 import os
 import time
 
