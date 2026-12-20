@@ -1,21 +1,34 @@
-Single-Range-Cover Search on Spatial and Temporal Data: Experiments
-Code, data samples, query workloads and results of our experimental study of overlapping indexes for single-range-cover search.
+# Single-Range-Cover Search on Spatial and Temporal Data: Experiments
+
+Code, data samples, query workloads and results of our experimental study of overlapping indexes for
+single-range-cover search.
 
 We compare a tree index with two overlapping DAGs built on top of it, in time (1D) and in space (2D):
 
-Dimension	Tree index	DAGs
-1D (pickup time)	Tree	3-DAG, 5-DAG
-2D (pickup location)	2D-Tree (kd-tree with median splits)	3-2D-DAG, 5-2D-DAG
-Every query is answered by randomized exhaustive single-range-cover search (SRC-search, Algorithm 1 of the paper), which returns one node whose canonical range contains the query, chosen uniformly at random among the nodes with the fewest elements. We measure accuracy (precision P = |D ∩ Q| / |D_v| and precision ratio PR = |D_vTree| / |D_vG|), privacy (Shannon entropy of the returned node, log2 |C(Q)| bits) and efficiency (returned level, number of nodes visited and search time, the wall-clock time of one execution of SRC-search).
+| Dimension | Tree index | DAGs |
+|---|---|---|
+| 1D (pickup time) | Tree | 3-DAG, 5-DAG |
+| 2D (pickup location) | 2D-Tree (kd-tree with median splits) | 3-2D-DAG, 5-2D-DAG |
 
-Data
-Dataset	Source	Domain
-NYC Taxi	NYC TLC yellow-cab trips, January 2015, from the Azure Open Datasets copy (prep_data.py nyc-download)	the month; the box [40.48, 40.92) × [-74.27, -73.68)
-Porto Taxi	ECML/PKDD 2015 taxi data, UCI Machine Learning Repository, doi:10.24432/C55W25 (train.csv)	July 2013 to June 2014; the box [41.0, 41.3) × [-8.75, -8.45)
-Uniform	synthetic, over the NYC month and the NYC box	as NYC
-For each real dataset and dimension, D consists of the pickups of N = 2^19 = 524,288 trips drawn uniformly at random without replacement, with a fixed seed, from all trips whose pickup lies in the domain (the period in 1D, the box in 2D), so busy times and places hold more elements. Trips with equal values are made distinct: in 1D, the g sampled trips of one second get the offsets floor(1000 j / g) ms, j = 0, ..., g-1 (1D times of the real data are stored in ms); in 2D, by composite coordinates (shifts below half of the smallest gap between distinct coordinates). The raw files are not in the repository; the sampled sets (data/processed/) and the query workloads (data/queries/) are.
+Every query is answered by randomized exhaustive single-range-cover search (SRC-search, Algorithm 1 of the
+paper), which returns one node whose canonical range contains the query, chosen uniformly at random among the
+nodes with the fewest elements. We measure accuracy (precision `P = |D ∩ Q| / |D_v|` and precision ratio
+`PR = |D_vTree| / |D_vG|`), privacy (Shannon entropy of the returned node, `log2 |C(Q)|` bits) and efficiency
+(returned level, number of nodes visited and search time, the wall-clock time of one execution of SRC-search).
 
-Repository layout
+## Data
+
+| Dataset | Source | Domain |
+|---|---|---|
+| NYC Taxi | NYC TLC yellow-cab trips, January 2015, from the Azure Open Datasets copy (`prep_data.py nyc-download`) | the month; the box [40.48, 40.92) × [-74.27, -73.68) |
+| Porto Taxi | ECML/PKDD 2015 taxi data, UCI Machine Learning Repository, doi:10.24432/C55W25 (`train.csv`) | July 2013 to June 2014; the box [41.0, 41.3) × [-8.75, -8.45) |
+| Uniform | synthetic, over the NYC month and the NYC box | as NYC |
+
+For each real dataset and dimension, `D` consists of the pickups of `N = 2^19 = 524,288` trips drawn uniformly at random without replacement, with a fixed seed, from all trips whose pickup lies in the domain (the period in 1D, the box in 2D), so busy times and places hold more elements. Trips with equal values are made distinct: in 1D, the `g` sampled trips of one second get the offsets `floor(1000 j / g)` ms, `j = 0, ..., g-1` (1D times of the real data are stored in ms); in 2D, by composite numbers (shifts below half of the smallest gap between distinct coordinates). The raw files are not in the repository; the sampled sets (`data/processed/`) and the query workloads (`data/queries/`) are.
+
+## Repository layout
+
+```
 SpatioTemporal/
   src/
     structures1d.py     Tree, 3-DAG, 5-DAG and SRC-search on them
@@ -33,11 +46,18 @@ SpatioTemporal/
   results/              one file per dataset, dimension and size (18 files)
   figures/              figures (PDF, PNG), summary.csv, table_summary.tex
   logs/                 output of stats_for_paper.py
-Query sizes are a share p of the domain (length in 1D, area in 2D): p0001 = 0.01%, p001 = 0.1%, p01 = 1%. A results file stores, for every query and index, the fields <index>|level, level_deep, size (= |D_v|), fp, acc (= |D_v| / |D ∩ Q| = 1/P), ncand (= |C(Q)|), entropy, visited, tested and time_us, plus the queries and nin (= |D ∩ Q|).
+```
 
-Reproducing the results
-Python 3.14 with the packages in requirements.txt. From the repository root:
+Query sizes are a share `p` of the domain (length in 1D, area in 2D): `p0001` = 0.01%, `p001` = 0.1%,
+`p01` = 1%. A results file stores, for every query and index, the fields `<index>|level`, `level_deep`, `size`
+(= |D_v|), `fp`, `acc` (= |D_v| / |D ∩ Q| = 1/P), `ncand` (= |C(Q)|), `entropy`, `visited`, `tested` and `time_us`, plus the queries
+and `nin` (= |D ∩ Q|).
 
+## Reproducing the results
+
+Python 3.14 with the packages in `requirements.txt`. From the repository root:
+
+```
 pip install -r SpatioTemporal/requirements.txt
 python3 SpatioTemporal/src/tests.py                       # prints ALL TESTS PASSED
 python3 SpatioTemporal/src/prep_data.py nyc-download      # once, about 400 MB
@@ -48,4 +68,6 @@ python3 SpatioTemporal/src/run_2d.py                      # several hours for th
 python3 SpatioTemporal/src/plots.py
 python3 SpatioTemporal/src/fig_cdag.py
 python3 SpatioTemporal/src/stats_for_paper.py | tee SpatioTemporal/logs/stats_for_paper.txt
-All random choices use fixed seeds, so every step reproduces the committed files. run_2d.py saves a checkpoint every 250 queries and resumes from it when restarted with the same command.
+```
+
+All random choices use fixed seeds, so every step reproduces the committed files. `run_2d.py` saves a checkpoint every 250 queries and resumes from it when restarted with the same command.
